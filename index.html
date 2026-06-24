@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Outfit', sans-serif;
+      background: transparent;
+      color: #f1f5f9;
+      overflow: hidden;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+
+    .container {
+      width: 420px;
+      height: 580px;
+      background: linear-gradient(145deg, #0f172a, #1e293b);
+      border-radius: 24px;
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+      position: relative;
+    }
+
+    .title-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+    }
+
+    .title-bar h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #94a3b8;
+    }
+
+    .window-controls {
+      display: flex;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .window-controls button {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-minimize { background: #facc15; }
+    .btn-close { background: #ef4444; }
+
+    /* Mode Tabs */
+    .mode-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 2.5rem;
+      -webkit-app-region: no-drag;
+    }
+
+    .mode-tab {
+      padding: 0.5rem 1.2rem;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      background: transparent;
+      color: #64748b;
+      font-family: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .mode-tab.active {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: #ef4444;
+      color: #ef4444;
+    }
+
+    .mode-tab:hover:not(.active) {
+      border-color: #475569;
+      color: #94a3b8;
+    }
+
+    /* Timer Circle */
+    .timer-wrapper {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      margin-bottom: 2.5rem;
+    }
+
+    .timer-wrapper svg {
+      transform: rotate(-90deg);
+      width: 240px;
+      height: 240px;
+    }
+
+    .timer-bg {
+      fill: none;
+      stroke: #1e293b;
+      stroke-width: 6;
+    }
+
+    .timer-progress {
+      fill: none;
+      stroke: #ef4444;
+      stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s linear;
+    }
+
+    .timer-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .timer-text .time {
+      font-size: 3.5rem;
+      font-weight: 300;
+      letter-spacing: 4px;
+    }
+
+    .timer-text .label {
+      font-size: 0.8rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-top: 4px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 1rem;
+      -webkit-app-region: no-drag;
+    }
+
+    .btn {
+      padding: 0.9rem 2.5rem;
+      border-radius: 16px;
+      border: none;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-start {
+      background: #ef4444;
+      color: white;
+    }
+
+    .btn-start:hover { background: #dc2626; }
+    .btn-start:active { transform: scale(0.95); }
+
+    .btn-reset {
+      background: rgba(255,255,255,0.05);
+      color: #94a3b8;
+      border: 1px solid #334155;
+    }
+
+    .btn-reset:hover { border-color: #475569; color: #f1f5f9; }
+
+    /* Session counter */
+    .sessions {
+      margin-top: 2rem;
+      font-size: 0.85rem;
+      color: #475569;
+    }
+
+    .sessions span { color: #ef4444; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="title-bar">
+      <h1>Pomodoro</h1>
+      <div class="window-controls">
+        <button class="btn-minimize" onclick="require('electron').ipcRenderer.send('minimize-app')"></button>
+        <button class="btn-close" onclick="require('electron').ipcRenderer.send('close-app')"></button>
+      </div>
+    </div>
+
+    <div class="mode-tabs">
+      <button class="mode-tab active" onclick="setMode('work')">Focus</button>
+      <button class="mode-tab" onclick="setMode('short')">Short Break</button>
+      <button class="mode-tab" onclick="setMode('long')">Long Break</button>
+    </div>
+
+    <div class="timer-wrapper">
+      <svg viewBox="0 0 240 240">
+        <circle cx="120" cy="120" r="108" class="timer-bg" />
+        <circle cx="120" cy="120" r="108" class="timer-progress" id="progress" />
+      </svg>
+      <div class="timer-text">
+        <div class="time" id="display">25:00</div>
+        <div class="label" id="modeLabel">Focus Time</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-start" id="startBtn" onclick="toggleTimer()">Start</button>
+      <button class="btn btn-reset" onclick="resetTimer()">Reset</button>
+    </div>
+
+    <div class="sessions">Completed sessions: <span id="sessionCount">0</span></div>
+  </div>
+
+  <script>
+    const MODES = {
+      work:  { minutes: 25, label: 'Focus Time',  color: '#ef4444' },
+      short: { minutes: 5,  label: 'Short Break',  color: '#22c55e' },
+      long:  { minutes: 15, label: 'Long Break',   color: '#3b82f6' }
+    };
+
+    let currentMode = 'work';
+    let totalSeconds = MODES.work.minutes * 60;
+    let remainingSeconds = totalSeconds;
+    let timerInterval = null;
+    let sessions = 0;
+
+    const display = document.getElementById('display');
+    const progress = document.getElementById('progress');
+    const startBtn = document.getElementById('startBtn');
+    const modeLabel = document.getElementById('modeLabel');
+    const sessionCount = document.getElementById('sessionCount');
+    const circumference = 2 * Math.PI * 108;
+
+    progress.style.strokeDasharray = circumference;
+    progress.style.strokeDashoffset = 0;
+
+    function updateDisplay() {
+      const m = Math.floor(remainingSeconds / 60).toString().padStart(2, '0');
+      const s = (remainingSeconds % 60).toString().padStart(2, '0');
+      display.textContent = `${m}:${s}`;
+
+      const offset = circumference * (1 - remainingSeconds / totalSeconds);
+      progress.style.strokeDashoffset = offset;
+    }
+
+    function setMode(mode) {
+      currentMode = mode;
+      clearInterval(timerInterval);
+      timerInterval = null;
+      startBtn.textContent = 'Start';
+
+      totalSeconds = MODES[mode].minutes * 60;
+      remainingSeconds = totalSeconds;
+      modeLabel.textContent = MODES[mode].label;
+      progress.style.stroke = MODES[mode].color;
+
+      document.querySelectorAll('.mode-tab').forEach(tab => tab.classList.remove('active'));
+      event.target.classList.add('active');
+
+      updateDisplay();
+    }
+
+    function toggleTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        startBtn.textContent = 'Start';
+      } else {
+        startBtn.textContent = 'Pause';
+        timerInterval = setInterval(() => {
+          remainingSeconds--;
+          updateDisplay();
+          if (remainingSeconds <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            startBtn.textContent = 'Start';
+            if (currentMode === 'work') {
+              sessions++;
+              sessionCount.textContent = sessions;
+            }
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      startBtn.textContent = 'Start';
+      remainingSeconds = totalSeconds;
+      updateDisplay();
+    }
+
+    updateDisplay();
+  </script>
+</body>
+</html>
